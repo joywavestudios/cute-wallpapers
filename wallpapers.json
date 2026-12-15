@@ -1,0 +1,41 @@
+name: Build Wallpapers JSON
+on:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate wallpapers.json
+        run: |
+          python3 -c '
+          import os, json, urllib.parse
+          cats = ["Coquette", "Pastel", "Kawaii"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          files = []
+          for root, _, fnames in os.walk("."):
+              if ".git" in root: continue
+              for f in fnames:
+                  if f.lower().endswith((".jpg", ".jpeg", ".png")):
+                      rel = os.path.relpath(os.path.join(root, f), ".").replace("\\", "/")
+                      files.append(rel)
+          files.sort()
+          data = [{
+              "id": f"wall_{i+1}",
+              "url": f"https://githubusercontent.com{repo}/main/{urllib.parse.quote(f)}",
+              "category": cats[i % 3],
+              "is_vip": (i % 3 == 2)
+          } for i, f in enumerate(files)]
+          with open("wallpapers.json", "w") as out:
+              json.dump(data, out, indent=2)
+          '
+      - name: Commit JSON
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add wallpapers.json
+          git diff --staged --quiet || git commit -m "Update wallpapers.json"
+          git push
